@@ -3,7 +3,7 @@ import { ArrowLeft, ExternalLink, Check } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Post } from '../lib/content'
 import { slugify } from '../lib/seo-score'
-import { POST_TITLE_SUFFIX } from '../lib/seo-head'
+import { FIXED_PATHS, POST_TITLE_SUFFIX, postPath, type Lang } from '../lib/seo-head'
 import RichEditor from './RichEditor'
 import { postSeoInput } from './scores'
 import SeoPanel from './SeoPanel'
@@ -14,6 +14,8 @@ import { confirmDiscard, useUnsavedWarning } from './useDirty'
 type Form = {
   title: string
   slug: string
+  lang: Lang
+  alt_slug: string
   seo_title: string
   excerpt: string
   focus_keyword: string
@@ -31,6 +33,8 @@ function toForm(p: Post | null): Form {
   return {
     title: p?.title ?? '',
     slug: p?.slug ?? '',
+    lang: p?.lang === 'en' ? 'en' : 'es',
+    alt_slug: p?.alt_slug ?? '',
     seo_title: p?.seo_title ?? '',
     excerpt: p?.excerpt ?? '',
     focus_keyword: p?.focus_keyword ?? '',
@@ -94,6 +98,8 @@ export default function PostEditor({ post, onBack, onSaved }: {
     const payload = {
       title: f.title.trim(),
       slug: f.slug,
+      lang: f.lang,
+      alt_slug: nul(f.alt_slug),
       seo_title: nul(f.seo_title),
       excerpt: nul(f.excerpt),
       focus_keyword: nul(f.focus_keyword),
@@ -159,7 +165,7 @@ export default function PostEditor({ post, onBack, onSaved }: {
             <div className="space-y-1.5">
               <label htmlFor="post-slug" className={labelCls}>Dirección</label>
               <div className="flex items-center rounded-xl border border-navy/15 bg-ivory pl-3 focus-within:border-navy">
-                <span className="shrink-0 text-sm text-navy/50">/blog/</span>
+                <span className="shrink-0 text-sm text-navy/50">{FIXED_PATHS.blog[form.lang]}/</span>
                 <input id="post-slug" value={form.slug}
                   onChange={(e) => {
                     setSlugTouched(true)
@@ -173,6 +179,20 @@ export default function PostEditor({ post, onBack, onSaved }: {
               {slugChangedWhilePublished && (
                 <p className="text-xs text-amber-700">Cambiar la dirección de un artículo publicado rompe los enlaces que ya existan.</p>
               )}
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="post-lang" className={labelCls}>Idioma</label>
+              <select id="post-lang" className={inputCls} value={form.lang}
+                onChange={(e) => set('lang', e.target.value === 'en' ? 'en' : 'es')}>
+                <option value="es">Español</option>
+                <option value="en">Inglés</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="post-alt" className={labelCls}>Mismo artículo en el otro idioma</label>
+              <input id="post-alt" className={inputCls} value={form.alt_slug} placeholder="Dirección del otro artículo"
+                onChange={(e) => set('alt_slug', e.target.value.trim())} />
+              <p className={helpCls}>El botón Español / English lleva a ese artículo. Ponlo en los dos.</p>
             </div>
           </Section>
 
@@ -217,7 +237,7 @@ export default function PostEditor({ post, onBack, onSaved }: {
                 onChange={(e) => set('tags', e.target.value)} />
             </div>
             <div className="border-t border-navy/10 pt-5">
-              <SeoPanel input={seoInput} path={`/blog/${form.slug}`} />
+              <SeoPanel input={seoInput} path={postPath(form.slug, form.lang)} />
             </div>
           </Section>
         </aside>
@@ -238,7 +258,7 @@ export default function PostEditor({ post, onBack, onSaved }: {
             )}
           </p>
           {current && (
-            <a href={`/blog/${current.slug}`} target="_blank" rel="noopener" className={btn.ghost}>
+            <a href={postPath(current.slug, current.lang)} target="_blank" rel="noopener" className={btn.ghost}>
               <ExternalLink className="h-4 w-4" /> {current.published ? 'Ver' : 'Vista previa'}
             </a>
           )}

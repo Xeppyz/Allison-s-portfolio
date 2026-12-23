@@ -10,20 +10,38 @@ import {
 } from "./ui/dialog"
 import { Link } from "react-router-dom"
 import { useServices } from "../lib/content"
+import { localized, useStrings, type Lang } from "../lib/strings"
 import { Calculator, Settings, BarChart3, FileCheck, PieChart, Briefcase, ArrowRight } from "lucide-react"
 
 const serviceIcons = [Calculator, Settings, BarChart3, FileCheck, PieChart, Briefcase]
 
+const COPY: Record<Lang, { title: string; subtitle: string; dialog: string; includes: string }> = {
+  es: {
+    title: "Nuestros Servicios",
+    subtitle: "Soluciones completas para el éxito financiero de tu negocio",
+    dialog: "Conoce todo lo que incluye este servicio",
+    includes: "Este servicio incluye:",
+  },
+  en: {
+    title: "Our Services",
+    subtitle: "Complete solutions for the financial success of your business",
+    dialog: "See everything this service includes",
+    includes: "This service includes:",
+  },
+}
+
 export function Services() {
+  const { lang, t } = useStrings()
+  const copy = COPY[lang]
   const { data } = useServices()
   const [openDialog, setOpenDialog] = useState<string | null>(null)
 
   const services = (data ?? []).map((svc, i) => ({
     id: svc.id,
-    title: svc.title ?? "",
-    description: svc.description ?? "",
-    details: (svc.details ?? []).filter((d): d is string => typeof d === "string"),
-    link: svc.link ?? "",
+    title: localized(svc, "title", lang) ?? "",
+    description: localized(svc, "description", lang) ?? "",
+    details: (localized(svc, "details", lang) ?? []).filter((d): d is string => typeof d === "string"),
+    link: localized(svc, "link", lang) ?? "",
     icon: serviceIcons[i % serviceIcons.length],
   }))
 
@@ -34,8 +52,8 @@ export function Services() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto mb-16 max-w-3xl space-y-5 text-center">
           <span aria-hidden="true" className="mx-auto block h-px w-16 bg-taupe" />
-          <h2 className="text-3xl font-medium text-navy lg:text-5xl">Nuestros Servicios</h2>
-          <p className="text-lg text-navy/70">Soluciones completas para el éxito financiero de tu negocio</p>
+          <h2 className="text-3xl font-medium text-navy lg:text-5xl">{copy.title}</h2>
+          <p className="text-lg text-navy/70">{copy.subtitle}</p>
         </div>
 
         <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
@@ -62,7 +80,7 @@ export function Services() {
                         variant="outline"
                         className="inline-flex min-h-12 w-full items-center justify-center rounded-full border border-navy/25 bg-transparent px-5 py-3 font-semibold text-navy transition hover:border-navy hover:bg-navy hover:text-white focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2"
                       >
-                        Ver Detalles
+                        {t.verDetalles}
                       </Button>
                     </DialogTrigger>
                     <DialogContent className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-none border-navy/10 bg-white p-6 sm:rounded-2xl sm:p-8">
@@ -73,13 +91,13 @@ export function Services() {
                           {service.title}
                         </DialogTitle>
                         <DialogDescription className="text-base text-navy/70">
-                          Conoce todo lo que incluye este servicio
+                          {copy.dialog}
                         </DialogDescription>
                       </DialogHeader>
 
                       <div className="mt-6 space-y-4">
                         <h4 className="text-xs font-semibold uppercase tracking-[0.18em] text-taupe-deep">
-                          Este servicio incluye:
+                          {copy.includes}
                         </h4>
                         <ul className="divide-y divide-navy/10 border-y border-navy/10">
                           {service.details.map((detail, index) => (
@@ -97,7 +115,7 @@ export function Services() {
                       to={service.link}
                       className="group inline-flex min-h-11 items-center gap-1.5 rounded text-sm font-semibold text-navy underline decoration-taupe underline-offset-4 hover:decoration-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2"
                     >
-                      Ver más
+                      {t.verMas}
                       <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" aria-hidden="true" />
                     </Link>
                   )}

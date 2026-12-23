@@ -9,24 +9,43 @@ import { Blog } from '../components/blog'
 import PlanCards from '../components/PlanCards'
 import FaqList from '../components/FaqList'
 import WhatsAppButton from '../components/WhatsAppButton'
-import Seo, { DEFAULT_DESCRIPTION, DEFAULT_TITLE } from '../components/Seo'
+import Seo, { DEFAULT_TITLE } from '../components/Seo'
 import { usePage, useSettings } from '../lib/content'
+import { useAlternate } from '../lib/alternate'
+import { HOME_SLUG, localized, pagePath, useStrings, type Lang } from '../lib/strings'
 
-const FALLBACK_H1 = 'Sabe cuánto gana tu negocio, cada mes, sin multas ni sorpresas.'
-const FALLBACK_SUB =
-  'CPA con 11 años de experiencia en Nicaragua y EE. UU., contabilidad mensual, QuickBooks y cumplimiento fiscal con respuesta rápida por WhatsApp.'
+type Entry = { slug: string; title: string; text: string; Icon: LucideIcon }
 
-const FALLBACK_CREDENTIALS = ['CPA (CCPN, Nicaragua)', 'QuickBooks ProAdvisor', 'Máster en Finanzas', '11 años de experiencia']
-
-const ENTRIES: { slug: string; title: string; text: string; Icon: LucideIcon }[] = [
-  { slug: 'contabilidad-mensual', title: 'Tengo una empresa en Nicaragua', text: 'Contabilidad mensual y cumplimiento fiscal al día.', Icon: Building2 },
-  { slug: 'llc-usa', title: 'Tengo una LLC en EE. UU.', text: 'Orden contable y obligaciones fiscales de tu LLC.', Icon: Flag },
-  { slug: 'finanzas-personales', title: 'Quiero ordenar mis finanzas personales', text: 'Claridad sobre tus ingresos, gastos y obligaciones.', Icon: Wallet },
-]
+// Textos de respaldo (si la base no responde) y tarjetas de entrada, por idioma.
+const COPY: Record<Lang, { h1: string; sub: string; credentials: string[]; entries: Entry[]; ready: string }> = {
+  es: {
+    h1: 'Sabe cuánto gana tu negocio, cada mes, sin multas ni sorpresas.',
+    sub: 'CPA con 11 años de experiencia en Nicaragua y EE. UU., contabilidad mensual, QuickBooks y cumplimiento fiscal con respuesta rápida por WhatsApp.',
+    credentials: ['CPA (CCPN, Nicaragua)', 'QuickBooks ProAdvisor', 'Máster en Finanzas', '11 años de experiencia'],
+    entries: [
+      { slug: 'contabilidad-mensual', title: 'Tengo una empresa en Nicaragua', text: 'Contabilidad mensual y cumplimiento fiscal al día.', Icon: Building2 },
+      { slug: 'llc-usa', title: 'Tengo una LLC en EE. UU.', text: 'Orden contable y obligaciones fiscales de tu LLC.', Icon: Flag },
+      { slug: 'finanzas-personales', title: 'Quiero ordenar mis finanzas personales', text: 'Claridad sobre tus ingresos, gastos y obligaciones.', Icon: Wallet },
+    ],
+    ready: '¿Listo para ordenar tus finanzas?',
+  },
+  en: {
+    h1: 'Know what your business earns, every month, with no fines or surprises.',
+    sub: 'CPA with 11 years of experience in Nicaragua and the U.S.: monthly bookkeeping, QuickBooks and tax compliance, with fast replies on WhatsApp.',
+    credentials: ['CPA (CCPN, Nicaragua)', 'QuickBooks ProAdvisor', 'Master’s in Finance', '11 years of experience'],
+    entries: [
+      { slug: 'monthly-bookkeeping', title: 'I have a company in Nicaragua', text: 'Monthly bookkeeping and up-to-date tax compliance.', Icon: Building2 },
+      { slug: 'llc-bookkeeping', title: 'I have a U.S. LLC', text: 'Organized books and tax obligations for your LLC.', Icon: Flag },
+      { slug: 'personal-finance', title: 'I want to organize my personal finances', text: 'Clarity on your income, expenses and obligations.', Icon: Wallet },
+    ],
+    ready: 'Ready to get your finances in order?',
+  },
+}
 
 // Enlaza a la landing solo si esa página se puede leer (publicada); si no, a contacto.
-function EntryCard({ slug, title, text, Icon }: (typeof ENTRIES)[number]) {
-  const to = usePage(slug).data ? `/${slug}` : '/contacto'
+function EntryCard({ slug, title, text, Icon }: Entry) {
+  const { lang, to: paths } = useStrings()
+  const to = usePage(slug).data ? pagePath(slug, lang) : paths.contacto
   return (
     <Link
       to={to}
@@ -45,10 +64,11 @@ function EntryCard({ slug, title, text, Icon }: (typeof ENTRIES)[number]) {
 }
 
 function EntryCards() {
+  const { lang } = useStrings()
   return (
     <section className="relative z-10 -mt-16 pb-20">
       <div className="mx-auto grid max-w-7xl gap-4 px-4 sm:px-6 md:grid-cols-3 lg:px-8">
-        {ENTRIES.map((e) => (
+        {COPY[lang].entries.map((e) => (
           <EntryCard key={e.slug} {...e} />
         ))}
       </div>
@@ -57,18 +77,19 @@ function EntryCards() {
 }
 
 function FinalBlock() {
+  const { lang, t, to } = useStrings()
   return (
     <section className="bg-ivory py-24">
       <div className="mx-auto max-w-3xl space-y-7 px-4 text-center sm:px-6 lg:px-8">
         <span aria-hidden="true" className="mx-auto block h-px w-16 bg-taupe" />
-        <h2 className="text-3xl font-medium text-navy lg:text-5xl">¿Listo para ordenar tus finanzas?</h2>
+        <h2 className="text-3xl font-medium text-navy lg:text-5xl">{COPY[lang].ready}</h2>
         <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <WhatsAppButton label="Diagnóstico gratis por WhatsApp" />
+          <WhatsAppButton label={t.diagnosticoWa} />
           <Link
-            to="/contacto"
+            to={to.contacto}
             className="inline-flex min-h-12 items-center justify-center rounded-full bg-navy px-7 py-3 font-semibold text-white transition hover:bg-navy-deep"
           >
-            Contáctanos
+            {t.contactanos}
           </Link>
         </div>
       </div>
@@ -77,10 +98,13 @@ function FinalBlock() {
 }
 
 export default function Home() {
-  const page = usePage('inicio').data
+  const { lang, t } = useStrings()
+  const copy = COPY[lang]
+  const page = usePage(HOME_SLUG[lang]).data
+  const { alternates } = useAlternate()
   const settings = useSettings().data
-  const fromSettings = (settings?.credentials ?? []).filter((c): c is string => typeof c === 'string' && c !== '')
-  const credentials = fromSettings.length > 0 ? fromSettings : FALLBACK_CREDENTIALS
+  const fromSettings = ((settings && localized(settings, 'credentials', lang)) ?? []).filter((c): c is string => typeof c === 'string' && c !== '')
+  const credentials = fromSettings.length > 0 ? fromSettings : copy.credentials
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -98,20 +122,21 @@ export default function Home() {
     <>
       <Seo
         title={page?.meta_title || DEFAULT_TITLE}
-        description={page?.meta_description || DEFAULT_DESCRIPTION}
+        description={page?.meta_description || t.descripcionSitio}
+        alternates={alternates}
         jsonLd={jsonLd}
       />
       <main>
-      <Hero h1={page?.h1 || FALLBACK_H1} subheadline={page?.subheadline || FALLBACK_SUB} credentials={credentials} />
+      <Hero h1={page?.h1 || copy.h1} subheadline={page?.subheadline || copy.sub} credentials={credentials} />
       <EntryCards />
       <About />
       <Services />
-      {/* PlanCards ya trae su propio h2 "Planes" y un enlace "Ver planes" a /planes en cada tarjeta */}
+      {/* Los planes se asignan a la página en español; la versión en inglés muestra los mismos. */}
       <PlanCards pageSlug="inicio" />
       <Testimonials />
       <Benefits />
       <Blog limit={3} />
-      <FaqList pageSlug="inicio" />
+      <FaqList pageSlug={HOME_SLUG[lang]} />
       <FinalBlock />
       </main>
     </>

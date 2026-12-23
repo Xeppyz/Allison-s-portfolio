@@ -235,3 +235,41 @@ test('index.html precarga el retrato con los mismos valores que HERO_IMAGE', () 
   const planes = renderHead(shell, metaForPath('/planes', { page: { slug: 'planes', lang: 'es', kind: 'service' } })!)
   assert.equal(count(planes, /rel="preload" as="image"/g), 0)
 })
+
+test('inglés: /en es el inicio y las rutas fijas tienen su par', () => {
+  const home = metaForPath('/en', {
+    page: page({ slug: 'home', lang: 'en', kind: 'home', alt_slug: 'inicio' }),
+    alt: { slug: 'inicio', lang: 'es', noindex: false },
+  })
+  assert.ok(home)
+  assert.equal(home.canonical, 'https://www.allisonsilvacorp.com/en')
+  assert.equal(home.lang, 'en')
+  assert.deepEqual(home.alternates, { en: 'https://www.allisonsilvacorp.com/en', es: 'https://www.allisonsilvacorp.com/' })
+  // El inicio en inglés no existe en /en/home ni en /home
+  const row = page({ slug: 'home', lang: 'en', kind: 'home' })
+  assert.equal(metaForPath('/en/home', { page: row }), null)
+  assert.equal(metaForPath('/home', { page: row }), null)
+
+  const contact = metaForPath('/en/contact')!
+  assert.equal(contact.title, 'Contact | Allison Silva Taxes & Accounting')
+  assert.equal(contact.lang, 'en')
+  assert.deepEqual(contact.alternates, metaForPath('/contacto')!.alternates)
+  assert.equal(metaForPath('/en/blog')!.canonical, 'https://www.allisonsilvacorp.com/en/blog')
+  assert.equal(metaForPath('/en/contacto'), null)
+  assert.equal(metaForPath('/en/blog/a/b'), null)
+})
+
+test('inglés: cada artículo solo existe en la ruta de su idioma, con hreflang si hay par', () => {
+  const post = { slug: 'x-en', lang: 'en', alt_slug: 'x', title: 'T', excerpt: 'E', published_at: '2024-02-01', content_html: '<p>Hi</p>' }
+  assert.equal(metaForPath('/blog/x-en', { post }), null)
+  const m = metaForPath('/en/blog/x-en', { post, alt: { slug: 'x', lang: 'es' } })!
+  assert.equal(m.canonical, 'https://www.allisonsilvacorp.com/en/blog/x-en')
+  assert.equal(m.lang, 'en')
+  assert.deepEqual(m.alternates, {
+    en: 'https://www.allisonsilvacorp.com/en/blog/x-en',
+    es: 'https://www.allisonsilvacorp.com/blog/x',
+  })
+  assert.equal(metaForPath('/en/blog/x-en', { post })!.alternates, undefined)
+  assert.match(postBody(post), /February 1, 2024/)
+  assert.match(blogIndexBody([{ slug: 'x-en', title: 'T', excerpt: 'E', published_at: '2024-01-01' }], 'en'), /href="\/en\/blog\/x-en"/)
+})

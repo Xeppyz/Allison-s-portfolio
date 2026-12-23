@@ -3,6 +3,7 @@ import { Plus, PenLine, ExternalLink, Trash2, FileText } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Post } from '../lib/content'
 import { formatDate } from '../lib/html'
+import { postPath } from '../lib/seo-head'
 import { postScore } from './scores'
 import PostEditor from './PostEditor'
 import { ScoreBadge } from './SeoPanel'
@@ -88,6 +89,7 @@ export default function Posts({ initial }: { initial?: string }) {
                     <span className={`rounded-full px-2 py-0.5 font-semibold ${p.published ? 'bg-emerald-50 text-emerald-700' : 'bg-sand text-taupe-deep'}`}>
                       {p.published ? 'Publicado' : 'Borrador'}
                     </span>
+                    {p.lang === 'en' && <span className="rounded-full bg-sand px-2 py-0.5 font-semibold text-navy">Inglés</span>}
                     {formatDate(p.published_at)}
                   </span>
                 </span>
@@ -97,7 +99,7 @@ export default function Posts({ initial }: { initial?: string }) {
                 <button type="button" aria-label={`Editar ${p.title}`} title="Editar" className={btn.ghost} onClick={() => setEditing(p)}>
                   <PenLine className="h-4 w-4" />
                 </button>
-                <a href={`/blog/${p.slug}`} target="_blank" rel="noopener" aria-label={`Ver ${p.title}`} title="Ver" className={btn.ghost}>
+                <a href={postPath(p.slug, p.lang)} target="_blank" rel="noopener" aria-label={`Ver ${p.title}`} title="Ver" className={btn.ghost}>
                   <ExternalLink className="h-4 w-4" />
                 </a>
                 <button type="button" aria-label={`Borrar ${p.title}`} title="Borrar" className={`${btn.ghost} hover:bg-red-50 hover:text-red-700`} onClick={() => void remove(p)}>

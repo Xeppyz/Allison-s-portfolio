@@ -1,5 +1,5 @@
 import { Link, useLocation, useParams } from 'react-router-dom'
-import Seo, { DEFAULT_DESCRIPTION, DEFAULT_TITLE } from '../components/Seo'
+import Seo, { DEFAULT_TITLE } from '../components/Seo'
 import WhatsAppButton from '../components/WhatsAppButton'
 import PlanCards from '../components/PlanCards'
 import FaqList from '../components/FaqList'
@@ -8,7 +8,8 @@ import NotFound from './NotFound'
 import { usePage, useTestimonials } from '../lib/content'
 import { isBonusActive, parseLocalDate } from '../lib/bonus'
 import { track } from '../lib/track'
-import { pagePath, useStrings } from '../lib/strings'
+import { useAlternate } from '../lib/alternate'
+import { localized, pagePath, useStrings } from '../lib/strings'
 
 interface Benefit { title: string; text?: string }
 
@@ -28,23 +29,21 @@ export default function ServicePage({ slug: slugProp }: { slug?: string }) {
   const slug = slugProp ?? params.slug ?? ''
   const page = usePage(slug)
   const testimonials = useTestimonials()
-  // La página enlazada solo cuenta para hreflang si se lee (publicada), es indexable y es del otro idioma.
-  const alt = usePage(page.data?.alt_slug ?? '').data
+  const { alternates } = useAlternate()
   const { pathname } = useLocation()
-  const { t } = useStrings()
+  const { t, to } = useStrings()
 
   if (page.loading) return <PageLoading />
   if (page.error) return <PageError />
   const p = page.data
   if (!p || p.kind !== 'service') return <NotFound />
   const lang = p.lang === 'en' ? 'en' : 'es'
-  const other = lang === 'en' ? 'es' : 'en'
   // Cada página solo existe en la ruta de su idioma
   if (pathname.replace(/\/+$/, '') !== pagePath(p.slug, lang)) return <NotFound />
 
-  const altOk = Boolean(alt) && !alt?.noindex && (alt?.lang === 'en' ? 'en' : 'es') === other
   const benefits = toBenefits(p.benefits)
-  const testimonial = lang === 'en' ? undefined : testimonials.data?.[0]
+  // En inglés solo se muestra si el testimonio está traducido.
+  const testimonial = testimonials.data?.find((x) => lang === 'es' || x.quote_en)
   const deadline = parseLocalDate(p.bonus_deadline)
   const showBonus = Boolean(p.bonus_text) && deadline !== null && isBonusActive(p.bonus_deadline)
 
@@ -55,11 +54,11 @@ export default function ServicePage({ slug: slugProp }: { slug?: string }) {
       )}
       <Seo
         title={p.meta_title || DEFAULT_TITLE}
-        description={p.meta_description || DEFAULT_DESCRIPTION}
+        description={p.meta_description || t.descripcionSitio}
         lang={lang}
         noindex={p.noindex}
         image={p.og_image_url || undefined}
-        alternates={altOk && p.alt_slug ? { [lang]: pagePath(p.slug, lang), [other]: pagePath(p.alt_slug, other) } : undefined}
+        alternates={alternates}
       />
 
       <section className="bg-ivory px-4 py-20 text-center sm:px-6 lg:py-28">
@@ -69,9 +68,9 @@ export default function ServicePage({ slug: slugProp }: { slug?: string }) {
           {p.subheadline && <p className="text-lg text-navy/70 lg:text-xl">{p.subheadline}</p>}
           <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
             <WhatsAppButton label={t.diagnosticoWa} />
-            {slug !== 'planes' && (
+            {pagePath(p.slug, lang) !== to.planes && (
               <Link
-                to="/planes"
+                to={to.planes}
                 onClick={() => track('ver_planes_click')}
                 className="inline-flex min-h-12 items-center justify-center rounded-full bg-navy px-7 py-3 font-semibold text-white transition hover:bg-navy-deep"
               >
@@ -99,10 +98,10 @@ export default function ServicePage({ slug: slugProp }: { slug?: string }) {
       {testimonial && (
         <section className="px-4 py-16 sm:px-6">
           <figure className="mx-auto max-w-3xl text-center">
-            <blockquote className="text-xl italic text-navy">“{testimonial.quote}”</blockquote>
+            <blockquote className="text-xl italic text-navy">“{localized(testimonial, 'quote', lang)}”</blockquote>
             <figcaption className="mt-4 text-navy/80">
-              <span className="font-semibold">{testimonial.name}</span>
-              {[testimonial.position, testimonial.company].filter(Boolean).map((x) => (
+              <span className="font-semibold">{localized(testimonial, 'name', lang)}</span>
+              {[localized(testimonial, 'position', lang), localized(testimonial, 'company', lang)].filter(Boolean).map((x) => (
                 <span key={x}>{' · '}{x}</span>
               ))}
             </figcaption>
@@ -110,7 +109,8 @@ export default function ServicePage({ slug: slugProp }: { slug?: string }) {
         </section>
       )}
 
-      <PlanCards pageSlug={slug} />
+      {/* Los planes se asignan a la página en español; su versión en inglés muestra los mismos. */}
+      <PlanCards pageSlug={(lang === 'en' && p.alt_slug) || slug} />
 
       {showBonus && deadline && (
         <section className="px-4 py-12 text-center sm:px-6">

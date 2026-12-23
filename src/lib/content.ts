@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { eq, rest, restConfigured } from './rest'
+import type { Lang } from './strings'
 
 export interface Settings {
   id: number
@@ -11,6 +12,9 @@ export interface Settings {
   gbp_url: string | null
   gtm_id: string | null
   credentials: unknown[] | null
+  hours_en?: string | null
+  address_en?: string | null
+  credentials_en?: unknown[] | null
 }
 
 export interface Page {
@@ -43,6 +47,10 @@ export interface Service {
   description: string | null
   details: unknown[] | null
   link: string | null
+  title_en?: string | null
+  description_en?: string | null
+  details_en?: unknown[] | null
+  link_en?: string | null
 }
 
 export interface Plan {
@@ -57,6 +65,7 @@ export interface Plan {
   price_text_en: string | null
   description_en: string | null
   features: unknown[] | null
+  features_en?: unknown[] | null
   group: 'empresa' | 'llc' | 'personal' | 'certificacion' | 'addon' | null
   cta: 'planes' | 'whatsapp' | null
   page_slugs: string[] | null
@@ -76,6 +85,13 @@ export interface Testimonial {
   photo_url: string | null
   logo_url: string | null
   authorized: boolean | null
+  name_en?: string | null
+  position_en?: string | null
+  company_en?: string | null
+  quote_en?: string | null
+  problem_en?: string | null
+  benefit_en?: string | null
+  satisfaction_en?: string | null
 }
 
 export interface Faq {
@@ -105,6 +121,9 @@ export interface Lead {
 export interface Post {
   id: string
   slug: string
+  lang: Lang
+  /** Slug del mismo artículo en el otro idioma. */
+  alt_slug: string | null
   title: string
   seo_title: string | null
   excerpt: string | null
@@ -208,10 +227,10 @@ export function useServices(): QueryState<Service[]> {
   return useQuery<Service[]>('services', () => rest<Service[]>('services?select=*&active=eq.true&order=sort.asc'))
 }
 
-/** Artículos publicados, del más nuevo al más viejo (sin el contenido). */
-export function usePosts(): QueryState<PostCard[]> {
-  return useQuery<PostCard[]>('posts', () =>
-    rest<PostCard[]>('posts?select=id,slug,title,excerpt,cover_url,cover_alt,published_at&published=eq.true&order=published_at.desc'),
+/** Artículos publicados en un idioma, del más nuevo al más viejo (sin el contenido). */
+export function usePosts(lang: Lang): QueryState<PostCard[]> {
+  return useQuery<PostCard[]>(`posts:${lang}`, () =>
+    rest<PostCard[]>(`posts?select=id,slug,title,excerpt,cover_url,cover_alt,published_at&published=eq.true&lang=${eq(lang)}&order=published_at.desc`),
   )
 }
 

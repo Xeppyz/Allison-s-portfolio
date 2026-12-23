@@ -6,6 +6,7 @@ import type { Utm } from '../lib/whatsapp'
 import { scoreTone } from '../lib/seo-score'
 import { ScoreBadge } from './SeoPanel'
 import { pageLabel, pageScore, postScore } from './scores'
+import { postPath } from '../lib/seo-head'
 import { leadOrigin } from './origin'
 import { btn, card, eyebrow, toneCls } from './ui'
 
@@ -73,7 +74,7 @@ export default function Dashboard({ go }: { go: Go }) {
   const maxOrigin = Math.max(1, ...originList.map(([, n]) => n))
 
   const scored = [
-    ...data.posts.filter((p) => p.published).map((p) => ({ key: `post-${p.id}`, label: p.title, sub: `/blog/${p.slug}`, score: postScore(p), go: () => go('posts', p.id) })),
+    ...data.posts.filter((p) => p.published).map((p) => ({ key: `post-${p.id}`, label: p.title, sub: postPath(p.slug, p.lang), score: postScore(p), go: () => go('posts', p.id) })),
     ...data.pages.filter((p) => p.active !== false && p.kind !== 'legal').map((p) => ({ key: `page-${String(p.id)}`, label: pageLabel(p), sub: String(p.meta_title ?? ''), score: pageScore(p), go: () => go('pages', String(p.id)) })),
   ].sort((a, b) => a.score - b.score)
   const avg = scored.length ? Math.round(scored.reduce((n, x) => n + x.score, 0) / scored.length) : 0

@@ -76,6 +76,8 @@ export type PostMeta = {
   updated_at?: string | null
   cover_url?: string | null
   cover_alt?: string | null
+  lang?: Lang | string | null
+  alt_slug?: string | null
   tags?: string[] | null
   content_html?: string | null
 }
@@ -100,8 +102,18 @@ export function absoluteImage(url: string | null | undefined): string {
 /** Ruta pública de una página según su idioma (espejo de strings.ts). */
 export function pagePath(slug: string, lang: string | null | undefined): string {
   if (slug === 'inicio') return '/'
+  if (slug === 'home' && lang === 'en') return '/en'
   return lang === 'en' ? `/en/${slug}` : `/${slug}`
 }
+
+/** Rutas fijas (no están en la tabla `pages`) y artículos, por idioma (espejo de strings.ts). */
+export const FIXED_PATHS = {
+  contact: { es: '/contacto', en: '/en/contact' },
+  blog: { es: '/blog', en: '/en/blog' },
+} as const
+
+export const postPath = (slug: string, lang: string | null | undefined): string =>
+  `${FIXED_PATHS.blog[lang === 'en' ? 'en' : 'es']}/${slug}`
 
 export function absoluteUrl(path: string): string {
   return path === '/' ? `${ORIGIN}/` : ORIGIN + path
@@ -109,9 +121,9 @@ export function absoluteUrl(path: string): string {
 
 export type Route =
   | { type: 'page'; slug: string; lang: Lang }
-  | { type: 'contact' }
-  | { type: 'blog' }
-  | { type: 'post'; slug: string }
+  | { type: 'contact'; lang: Lang }
+  | { type: 'blog'; lang: Lang }
+  | { type: 'post'; slug: string; lang: Lang }
   | { type: 'admin' }
 
 /** Normaliza una ruta: sin query/hash ni barras finales. null si no es válida. */
@@ -128,18 +140,13 @@ export function routeForPath(pathname: string): Route | null {
   if (path === '/') return { type: 'page', slug: 'inicio', lang: 'es' }
   const parts = path.split('/').filter(Boolean)
   if (parts[0] === 'admin') return { type: 'admin' }
-  if (parts[0] === 'en') {
-    if (parts.length === 2) return { type: 'page', slug: parts[1], lang: 'en' }
-    return null
-  }
-  if (parts[0] === 'contacto' && parts.length === 1) return { type: 'contact' }
-  if (parts[0] === 'blog') {
-    if (parts.length === 1) return { type: 'blog' }
-    if (parts.length === 2) return { type: 'post', slug: parts[1] }
-    return null
-  }
-  if (parts.length === 1) return { type: 'page', slug: parts[0], lang: 'es' }
-  return null
+  const lang: Lang = parts[0] === 'en' ? 'en' : 'es'
+  if (path === FIXED_PATHS.contact[lang]) return { type: 'contact', lang }
+  if (path === FIXED_PATHS.blog[lang]) return { type: 'blog', lang }
+  if (lang === 'en') parts.shift()
+  if (parts.length === 0) return { type: 'page', slug: 'home', lang }
+  if (parts[0] === 'blog') return parts.length === 2 ? { type: 'post', slug: parts[1], lang } : null
+  return parts.length === 1 ? { type: 'page', slug: parts[0], lang } : null
 }
 
 /* ----------------------------- escapado ----------------------------- */
@@ -266,14 +273,17 @@ export function renderBody(html: string, inner: string): string {
 }
 
 export function postBody(post: PostMeta): string {
+  const lang: Lang = post.lang === 'en' ? 'en' : 'es'
   const cover = post.cover_url
     ? `<img src="${escapeHtml(post.cover_url)}" alt="${escapeHtml(post.cover_alt || post.title)}" width="1200" height="675">`
     : ''
   return (
     `<main class="mx-auto max-w-3xl px-4 py-16"><article>` +
-    `<nav aria-label="Migas de pan"><a href="/">Inicio</a> / <a href="/blog">Blog</a></nav>` +
+    (lang === 'en'
+      ? `<nav aria-label="Breadcrumbs"><a href="/en">Home</a> / <a href="/en/blog">Blog</a></nav>`
+      : `<nav aria-label="Migas de pan"><a href="/">Inicio</a> / <a href="/blog">Blog</a></nav>`) +
     `<h1>${escapeHtml(post.title)}</h1>` +
-    `<p><time datetime="${escapeHtml(post.published_at)}">${formatDate(post.published_at)}</time> · Allison Silva, CPA</p>` +
+    `<p><time datetime="${escapeHtml(post.published_at)}">${formatDate(post.published_at, lang)}</time> · Allison Silva, CPA</p>` +
     cover +
     `<div class="article-content">${cleanHtml(post.content_html ?? '')}</div>` +
     `</article></main>` +
@@ -281,16 +291,17 @@ export function postBody(post: PostMeta): string {
   )
 }
 
-export function blogIndexBody(posts: PostSummary[]): string {
+export function blogIndexBody(posts: PostSummary[], lang: Lang = 'es'): string {
   const items = posts
     .map(
       (p) =>
-        `<li><a href="/blog/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a>` +
+        `<li><a href="${escapeHtml(postPath(p.slug, lang))}">${escapeHtml(p.title)}</a>` +
         (p.excerpt ? `<p>${escapeHtml(p.excerpt)}</p>` : '') +
         `</li>`,
     )
     .join('')
-  return `<main class="mx-auto max-w-3xl px-4 py-16"><h1>Blog: contabilidad, impuestos y QuickBooks</h1><ul>${items}</ul></main>` + seed('posts', posts)
+  const h1 = lang === 'en' ? 'Blog: accounting, taxes and QuickBooks' : 'Blog: contabilidad, impuestos y QuickBooks'
+  return `<main class="mx-auto max-w-3xl px-4 py-16"><h1>${h1}</h1><ul>${items}</ul></main>` + seed(`posts:${lang}`, posts)
 }
 
 /** Quita lo que identifica una URL concreta (canonical, og:url, JSON-LD del servidor): para respuestas de respaldo. */
@@ -307,7 +318,7 @@ type MetaData = {
   faqs?: FaqRow[]
   settings?: SettingsRow | null
   post?: PostMeta | null
-  /** Fila de la página enlazada por alt_slug (solo slug, lang y noindex). */
+  /** Fila de la página o artículo enlazado por alt_slug (solo slug, lang y noindex). */
   alt?: { slug: string; lang: Lang | string | null; noindex?: boolean | null } | null
 }
 
@@ -347,6 +358,16 @@ function faqBlock(faqs: FaqRow[] | undefined, slug: string): object | null {
   }
 }
 
+// Mismos textos que ContactPage.tsx y BlogPageIndex.tsx.
+const CONTACT_META = {
+  es: { title: 'Contacto', description: 'Escríbenos por WhatsApp, correo o formulario. Diagnóstico financiero gratis de 30 minutos.' },
+  en: { title: 'Contact', description: 'Reach us by WhatsApp, email or contact form. Free 30-minute financial assessment.' },
+}
+const BLOG_META = {
+  es: { title: 'Blog', description: 'Artículos sobre contabilidad, impuestos y QuickBooks para empresas en Nicaragua y EE. UU.' },
+  en: { title: 'Blog', description: 'Articles on accounting, taxes and QuickBooks for businesses in Nicaragua and the U.S.' },
+}
+
 export function metaForPath(pathname: string, data: MetaData = {}): HeadMeta | null {
   const route = routeForPath(pathname)
   if (!route) return null
@@ -363,32 +384,27 @@ export function metaForPath(pathname: string, data: MetaData = {}): HeadMeta | n
     }
   }
 
-  if (route.type === 'contact') {
+  if (route.type === 'contact' || route.type === 'blog') {
+    const paths = FIXED_PATHS[route.type]
+    const { title, description } = (route.type === 'contact' ? CONTACT_META : BLOG_META)[route.lang]
     return {
-      title: `Contacto | ${ORG_NAME}`,
-      description: 'Escríbenos por WhatsApp, correo o formulario. Diagnóstico financiero gratis de 30 minutos.',
-      canonical: absoluteUrl('/contacto'),
-      lang: 'es',
+      title: `${title} | ${ORG_NAME}`,
+      description,
+      canonical: absoluteUrl(paths[route.lang]),
+      lang: route.lang,
       image: DEFAULT_IMAGE,
-    }
-  }
-
-  if (route.type === 'blog') {
-    return {
-      title: `Blog | ${ORG_NAME}`,
-      description: 'Artículos sobre contabilidad, impuestos y QuickBooks para empresas en Nicaragua y EE. UU.',
-      canonical: absoluteUrl('/blog'),
-      lang: 'es',
-      image: DEFAULT_IMAGE,
+      alternates: { es: absoluteUrl(paths.es), en: absoluteUrl(paths.en) },
     }
   }
 
   if (route.type === 'post') {
     const post = data.post
     if (!post || post.slug !== route.slug) return null
-    const canonical = absoluteUrl(`/blog/${post.slug}`)
+    const lang: Lang = post.lang === 'en' ? 'en' : 'es'
+    if (lang !== route.lang) return null
+    const canonical = absoluteUrl(postPath(post.slug, lang))
     const image = absoluteImage(post.cover_url)
-    const description = post.excerpt || DEFAULT_DESCRIPTION
+    const description = post.excerpt || (lang === 'en' ? DEFAULT_DESCRIPTION_EN : DEFAULT_DESCRIPTION)
     const posting: Record<string, unknown> = {
       '@context': 'https://schema.org',
       '@type': 'BlogPosting',
@@ -397,18 +413,21 @@ export function metaForPath(pathname: string, data: MetaData = {}): HeadMeta | n
       datePublished: post.published_at,
       dateModified: post.updated_at || post.published_at,
       image,
-      inLanguage: 'es',
+      inLanguage: lang,
       mainEntityOfPage: canonical,
       author: { '@type': 'Person', name: 'Allison Silva', jobTitle: 'CPA', url: `${ORIGIN}/` },
       publisher: { '@id': ORG_ID },
     }
     if (post.tags?.length) posting.keywords = post.tags.join(', ')
+    const alt = data.alt
+    const linked = !!alt && alt.slug === post.alt_slug && (alt.lang === 'en' ? 'en' : 'es') === other(lang)
     return {
       title: (post.seo_title || post.title) + POST_TITLE_SUFFIX,
       description,
       canonical,
-      lang: 'es',
+      lang,
       image,
+      alternates: linked ? { [lang]: canonical, [other(lang)]: absoluteUrl(postPath(alt.slug, other(lang))) } : undefined,
       type: 'article',
       jsonLd: [
         posting,
@@ -416,8 +435,8 @@ export function metaForPath(pathname: string, data: MetaData = {}): HeadMeta | n
           '@context': 'https://schema.org',
           '@type': 'BreadcrumbList',
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Inicio', item: `${ORIGIN}/` },
-            { '@type': 'ListItem', position: 2, name: 'Blog', item: absoluteUrl('/blog') },
+            { '@type': 'ListItem', position: 1, name: lang === 'en' ? 'Home' : 'Inicio', item: absoluteUrl(lang === 'en' ? '/en' : '/') },
+            { '@type': 'ListItem', position: 2, name: 'Blog', item: absoluteUrl(FIXED_PATHS.blog[lang]) },
             { '@type': 'ListItem', position: 3, name: post.title, item: canonical },
           ],
         },
@@ -433,7 +452,7 @@ export function metaForPath(pathname: string, data: MetaData = {}): HeadMeta | n
 
   // El `kind` debe coincidir con lo que el cliente pinta en esta ruta; si no, sería un soft 404.
   const expectedKind =
-    path === '/' ? 'home' : path === '/privacidad' || path === '/terminos' ? 'legal' : 'service'
+    path === '/' || path === '/en' ? 'home' : path === '/privacidad' || path === '/terminos' ? 'legal' : 'service'
   if (page.kind !== expectedKind) return null
   if (expectedKind === 'legal' && pageLang !== 'es') return null
 
@@ -461,7 +480,7 @@ export function metaForPath(pathname: string, data: MetaData = {}): HeadMeta | n
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: pageLang === 'en' ? 'Home' : 'Inicio', item: `${ORIGIN}/` },
+        { '@type': 'ListItem', position: 1, name: pageLang === 'en' ? 'Home' : 'Inicio', item: absoluteUrl(pageLang === 'en' ? '/en' : '/') },
         { '@type': 'ListItem', position: 2, name, item: canonical },
       ],
     })

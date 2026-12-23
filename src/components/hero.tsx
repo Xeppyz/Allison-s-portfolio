@@ -2,6 +2,7 @@ import { Link } from "react-router-dom"
 import WhatsAppButton from "./WhatsAppButton"
 import { track } from "../lib/track"
 import { HERO_IMAGE } from "../lib/seo-head"
+import { useStrings } from "../lib/strings"
 
 interface HeroProps {
   h1: string
@@ -10,6 +11,7 @@ interface HeroProps {
 }
 
 export function Hero({ h1, subheadline, credentials }: HeroProps) {
+  const { lang, t, to } = useStrings()
   return (
     <section className="bg-ivory">
       <div className="mx-auto grid max-w-7xl items-center gap-14 px-4 pb-28 pt-14 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:px-8 lg:pb-36 lg:pt-24">
@@ -21,13 +23,13 @@ export function Hero({ h1, subheadline, credentials }: HeroProps) {
           <h1 className="text-4xl font-medium leading-[1.08] text-navy sm:text-5xl lg:text-[4rem]">{h1}</h1>
           <p className="max-w-xl text-lg leading-relaxed text-navy/70">{subheadline}</p>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <WhatsAppButton label="Diagnóstico gratis por WhatsApp" />
+            <WhatsAppButton label={t.diagnosticoWa} />
             <Link
-              to="/planes"
+              to={to.planes}
               onClick={() => track("ver_planes_click")}
               className="inline-flex min-h-12 items-center justify-center rounded-full bg-navy px-7 py-3 font-semibold text-white transition hover:bg-navy-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
             >
-              Ver planes y precios
+              {t.verPlanesPrecios}
             </Link>
           </div>
           {credentials.length > 0 && (
@@ -50,7 +52,7 @@ export function Hero({ h1, subheadline, credentials }: HeroProps) {
               src={HERO_IMAGE.href}
               srcSet={HERO_IMAGE.srcset}
               sizes={HERO_IMAGE.sizes}
-              alt="Allison Silva, CPA, fundadora de Allison Silva Taxes & Accounting"
+              alt={`Allison Silva, CPA, ${lang === "en" ? "founder of" : "fundadora de"} Allison Silva Taxes & Accounting`}
               width={800}
               height={1000}
               fetchPriority="high"
@@ -59,7 +61,7 @@ export function Hero({ h1, subheadline, credentials }: HeroProps) {
           </div>
           <figcaption className="relative mt-5 text-center">
             <span className="block font-serif text-xl text-navy">Allison Silva, CPA</span>
-            <span className="text-xs uppercase tracking-[0.18em] text-navy/75">Fundadora y directora</span>
+            <span className="text-xs uppercase tracking-[0.18em] text-navy/75">{t.cargo}</span>
           </figcaption>
         </figure>
       </div>
