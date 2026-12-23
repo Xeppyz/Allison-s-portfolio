@@ -9,16 +9,31 @@ export function langFromPath(pathname: string): Lang {
   return pathname === '/en' || pathname.startsWith('/en/') ? 'en' : 'es'
 }
 
-/** Slug de la página actual: último segmento de la ruta, o "inicio". */
+export const otherLang = (l: Lang): Lang => (l === 'es' ? 'en' : 'es')
+
+/** Slug de la página de inicio en la tabla `pages`. */
+export const HOME_SLUG: Record<Lang, string> = { es: 'inicio', en: 'home' }
+
+/** Rutas fijas del menú en cada idioma. */
+export const PATHS = {
+  es: { inicio: '/', planes: '/planes', contabilidad: '/contabilidad-mensual', blog: '/blog', contacto: '/contacto' },
+  en: { inicio: '/en', planes: '/en/plans', contabilidad: '/en/monthly-bookkeeping', blog: '/en/blog', contacto: '/en/contact' },
+} as const
+
+export const postPath = (slug: string, lang: string | null | undefined): string =>
+  `${PATHS[lang === 'en' ? 'en' : 'es'].blog}/${slug}`
+
+/** Slug de la página actual: primer segmento de la ruta (sin /en), o el del inicio. */
 export function slugFromPath(pathname: string): string {
   const parts = pathname.split('/').filter(Boolean)
   if (parts[0] === 'en') parts.shift()
-  return parts[0] ?? 'inicio'
+  return parts[0] ?? HOME_SLUG[langFromPath(pathname)]
 }
 
 /** Ruta pública de una página según su idioma. */
 export function pagePath(slug: string, lang: string | null | undefined): string {
-  if (slug === 'inicio') return '/'
+  if (slug === HOME_SLUG.es) return PATHS.es.inicio
+  if (slug === HOME_SLUG.en && lang === 'en') return PATHS.en.inicio
   return lang === 'en' ? `/en/${slug}` : `/${slug}`
 }
 
@@ -76,6 +91,21 @@ const es = {
   grupoPersonal: 'Finanzas personales',
   grupoCertificacion: 'Certificaciones',
   grupoAddon: 'Servicios adicionales',
+  descripcionSitio:
+    'Servicios profesionales de contabilidad, impuestos, reportes financieros y consultoría estratégica para emprendedores, pymes y corporaciones en Latinoamérica y EE.UU.',
+  contactanos: 'Contáctanos',
+  verDetalles: 'Ver Detalles',
+  verMas: 'Ver más',
+  leerMas: 'Leer más',
+  correo: 'Correo',
+  telefono: 'Teléfono',
+  horario: 'Horario',
+  direccion: 'Dirección',
+  cerrar: 'Cerrar',
+  volverBlog: 'Volver al blog',
+  articuloNoEncontrado: 'Artículo no encontrado',
+  articuloNoEncontradoTexto: 'El artículo que buscas no existe o fue movido.',
+  cargo: 'Fundadora y directora',
 }
 
 const en: typeof es = {
@@ -113,7 +143,7 @@ const en: typeof es = {
   terminos: 'Terms',
   preferenciasCookies: 'Cookie preferences',
   derechos: 'All rights reserved.',
-  slogan: 'I DON’T JUST CLOSE THE BOOKS, I OPEN OPPORTUNITIES',
+  slogan: 'I DON’T JUST CLOSE BOOKS, I OPEN OPPORTUNITIES',
   footerBlurb:
     'We help you organize and optimize your business finances so you can make decisions with clarity and grow with confidence.',
   footerServicios: 'Services',
@@ -132,13 +162,37 @@ const en: typeof es = {
   grupoPersonal: 'Personal finance',
   grupoCertificacion: 'Certifications',
   grupoAddon: 'Additional services',
+  descripcionSitio:
+    'Professional accounting, tax and financial reporting services for entrepreneurs, small businesses and corporations in Nicaragua and the U.S.',
+  contactanos: 'Contact us',
+  verDetalles: 'See details',
+  verMas: 'Learn more',
+  leerMas: 'Read more',
+  correo: 'Email',
+  telefono: 'Phone',
+  horario: 'Hours',
+  direccion: 'Address',
+  cerrar: 'Close',
+  volverBlog: 'Back to the blog',
+  articuloNoEncontrado: 'Article not found',
+  articuloNoEncontradoTexto: 'The article you are looking for does not exist or has been moved.',
+  cargo: 'Founder and director',
 }
 
 export const STRINGS: Record<Lang, typeof es> = { es, en }
 export type Strings = typeof es
 
-/** Idioma y textos de la ruta actual. */
-export function useStrings(): { lang: Lang; t: Strings } {
+/** Idioma, textos y rutas fijas según la ruta actual. */
+export function useStrings(): { lang: Lang; t: Strings; to: (typeof PATHS)[Lang] } {
   const lang = langFromPath(useLocation().pathname)
-  return { lang, t: STRINGS[lang] }
+  return { lang, t: STRINGS[lang], to: PATHS[lang] }
+}
+
+/** Campo de una fila en el idioma pedido: usa `<campo>_en` si tiene texto; si no, el español. */
+export function localized<T extends object, K extends string & keyof T>(row: T, key: K, lang: Lang): T[K] {
+  if (lang === 'en') {
+    const v = (row as Record<string, unknown>)[`${key}_en`]
+    if (Array.isArray(v) ? v.length > 0 : v) return v as T[K]
+  }
+  return row[key]
 }

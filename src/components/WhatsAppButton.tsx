@@ -4,7 +4,7 @@ import { usePage, useSettings } from '../lib/content'
 import { getUtm } from '../lib/utm'
 import { track } from '../lib/track'
 import { buildWhatsAppUrl } from '../lib/whatsapp'
-import { slugFromPath, useStrings } from '../lib/strings'
+import { HOME_SLUG, slugFromPath, useStrings } from '../lib/strings'
 
 interface Props {
   floating?: boolean
@@ -14,11 +14,11 @@ interface Props {
 
 export default function WhatsAppButton({ floating = false, label, message }: Props) {
   const { pathname } = useLocation()
-  const { t } = useStrings()
+  const { t, lang } = useStrings()
   const slug = slugFromPath(pathname)
   const settings = useSettings()
   const page = usePage(slug)
-  const home = usePage('inicio')
+  const home = usePage(HOME_SLUG[lang])
 
   const number = settings.data?.whatsapp_number
   if (settings.loading || settings.error || !number) return null

@@ -2,10 +2,15 @@ import { Linkedin, Mail, Phone, MapPin } from "lucide-react"
 import { Link } from "react-router-dom"
 import { useSettings } from "../lib/content"
 import { track } from "../lib/track"
-import { useStrings } from "../lib/strings"
+import { localized, useStrings } from "../lib/strings"
 
 const FALLBACK_EMAIL = "info@allisonsilvacorp.com"
 const FALLBACK_PHONE = "+505 8767-3463"
+
+const SERVICES = {
+  es: ["Contabilidad mensual", "Implementación de QuickBooks", "Control fiscal y cumplimiento", "Reportes financieros mensuales"],
+  en: ["Monthly bookkeeping", "QuickBooks implementation", "Tax control and compliance", "Monthly financial reports"],
+}
 
 const linkClass =
   "rounded text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-deep"
@@ -13,12 +18,12 @@ const headingClass = "text-xs font-semibold uppercase tracking-[0.18em] text-whi
 
 export function Footer() {
   const { data: settings } = useSettings()
-  const { t } = useStrings()
+  const { t, lang, to } = useStrings()
   const email = settings?.email || FALLBACK_EMAIL
   const phone = settings?.phone || FALLBACK_PHONE
   const phoneHref = "tel:" + phone.replace(/[^\d+]/g, "")
-  const hours = settings?.hours
-  const address = settings?.address
+  const hours = settings && localized(settings, "hours", lang)
+  const address = settings && localized(settings, "address", lang)
   const gbpUrl = settings?.gbp_url
 
   return (
@@ -46,9 +51,9 @@ export function Footer() {
           <div className="space-y-4">
             <h4 className={headingClass}>{t.footerServicios}</h4>
             <ul className="space-y-1 text-sm">
-              {["Contabilidad mensual", "Implementación de QuickBooks", "Control fiscal y cumplimiento", "Reportes financieros mensuales"].map((label) => (
+              {SERVICES[lang].map((label) => (
                 <li key={label}>
-                  <a href="/#services" className={`${linkClass} inline-flex min-h-11 items-center`}>
+                  <a href={`${to.inicio}#services`} className={`${linkClass} inline-flex min-h-11 items-center`}>
                     {label}
                   </a>
                 </li>

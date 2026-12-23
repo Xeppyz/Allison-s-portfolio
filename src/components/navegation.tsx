@@ -4,20 +4,21 @@ import { Link, NavLink } from "react-router-dom"
 import { Menu, X } from "lucide-react"
 import { track } from "../lib/track"
 import { useStrings } from "../lib/strings"
+import LanguageSwitch from "./LanguageSwitch"
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2"
 
 export function Navigation() {
   const [isOpen, setIsOpen] = useState(false)
-  const { t } = useStrings()
+  const { t, to } = useStrings()
 
   const navLinks = [
-    { to: "/", label: t.navInicio, end: true },
-    { to: "/planes", label: t.navPlanes },
-    { to: "/contabilidad-mensual", label: t.navContabilidad },
-    { to: "/blog", label: t.navBlog },
-    { to: "/contacto", label: t.navContacto },
+    { to: to.inicio, label: t.navInicio, end: true },
+    { to: to.planes, label: t.navPlanes },
+    { to: to.contabilidad, label: t.navContabilidad },
+    { to: to.blog, label: t.navBlog },
+    { to: to.contacto, label: t.navContacto },
   ]
 
   const closeMenu = () => setIsOpen(false)
@@ -30,7 +31,7 @@ export function Navigation() {
     <nav className="sticky top-0 z-50 border-b border-navy/10 bg-white/90 backdrop-blur">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between">
-          <Link to="/" className={`flex-shrink-0 rounded ${focusRing}`}>
+          <Link to={to.inicio} className={`flex-shrink-0 rounded ${focusRing}`}>
             <span className="block font-serif text-base font-medium text-navy">
               Allison Silva Taxes and Accounting
             </span>
@@ -41,14 +42,14 @@ export function Navigation() {
 
           {/* Desktop Navigation */}
           <div className="hidden lg:block">
-            <div className="ml-10 flex items-center space-x-6">
+            <div className="mx-4 flex items-center space-x-4 xl:mx-10 xl:space-x-6">
               {navLinks.map((link) => (
                 <NavLink
                   key={link.to}
                   to={link.to}
                   end={link.end}
                   className={({ isActive }) =>
-                    `border-b-2 px-1 py-2 text-sm font-medium transition-colors ${focusRing} ${
+                    `whitespace-nowrap border-b-2 px-1 py-2 text-sm font-medium transition-colors ${focusRing} ${
                       isActive
                         ? "border-taupe text-navy"
                         : "border-transparent text-navy/80 hover:text-navy"
@@ -61,12 +62,13 @@ export function Navigation() {
             </div>
           </div>
 
-          <div className="flex items-center">
+          <div className="flex items-center gap-3">
+            <LanguageSwitch compact className="hidden lg:inline-flex" />
             {/* Ver planes - Only visible on desktop */}
             <Link
-              to="/planes"
+              to={to.planes}
               onClick={handleVerPlanes}
-              className={`hidden min-h-11 items-center rounded-full bg-navy px-5 py-2 text-sm font-semibold text-white transition hover:bg-navy-deep lg:inline-flex ${focusRing}`}
+              className={`hidden min-h-11 items-center whitespace-nowrap rounded-full bg-navy px-5 py-2 text-sm font-semibold text-white transition hover:bg-navy-deep lg:inline-flex ${focusRing}`}
             >
               {t.verPlanes}
             </Link>
@@ -112,9 +114,10 @@ export function Navigation() {
                 )}
               </NavLink>
             ))}
-            <div className="py-4">
+            <div className="space-y-3 py-4">
+              <LanguageSwitch className="flex w-full" onNavigate={closeMenu} />
               <Link
-                to="/planes"
+                to={to.planes}
                 onClick={() => {
                   track("ver_planes_click")
                   closeMenu()

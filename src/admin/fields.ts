@@ -17,6 +17,8 @@ export type TableDef = {
   single?: boolean
 }
 
+const EN_HELP = 'Se usa en las páginas en inglés. Vacío = se muestra el texto en español'
+
 const sort: Field = { name: 'sort', label: 'Orden', kind: 'number', help: 'Número menor aparece primero' }
 const active: Field = { name: 'active', label: 'Activo', kind: 'bool', help: 'Si se desmarca, no se muestra en el sitio' }
 
@@ -34,6 +36,9 @@ export const tables: Record<string, TableDef> = {
       { name: 'gbp_url', label: 'Enlace de Google Business', kind: 'text' },
       { name: 'gtm_id', label: 'ID de Google Tag Manager', kind: 'text', help: 'Formato GTM-XXXXXXX. Vacío = sin seguimiento' },
       { name: 'credentials', label: 'Credenciales', kind: 'list' },
+      { name: 'hours_en', label: 'Horario (inglés)', kind: 'text', help: EN_HELP },
+      { name: 'address_en', label: 'Dirección (inglés)', kind: 'text', help: EN_HELP },
+      { name: 'credentials_en', label: 'Credenciales (inglés)', kind: 'list', help: EN_HELP },
     ],
   },
   pages: {
@@ -44,7 +49,7 @@ export const tables: Record<string, TableDef> = {
       { name: 'kind', label: 'Tipo de página', kind: 'select', options: ['home', 'service', 'legal'] },
       { name: 'active', label: 'Publicada', kind: 'bool', help: 'Si se desmarca queda como borrador: solo la ves tú con la sesión iniciada' },
       { name: 'lang', label: 'Idioma', kind: 'select', options: ['es', 'en'], help: 'Las páginas en inglés se publican en /en/dirección' },
-      { name: 'alt_slug', label: 'Misma página en el otro idioma', kind: 'text', help: 'Dirección (slug) de la versión en el otro idioma, si existe' },
+      { name: 'alt_slug', label: 'Misma página en el otro idioma', kind: 'text', help: 'Dirección (slug) de la versión en el otro idioma. El botón Español / English lleva a esa página' },
       { name: 'focus_keyword', label: 'Palabra clave principal', kind: 'text', help: 'La búsqueda por la que quieres aparecer. Se usa para el puntaje SEO' },
       { name: 'meta_title', label: 'Título para Google', kind: 'text' },
       { name: 'meta_description', label: 'Descripción para Google', kind: 'textarea' },
@@ -69,6 +74,10 @@ export const tables: Record<string, TableDef> = {
       { name: 'description', label: 'Descripción', kind: 'textarea' },
       { name: 'details', label: 'Detalles', kind: 'list' },
       { name: 'link', label: 'Enlace', kind: 'text', help: 'Ruta interna, por ejemplo /contabilidad-mensual' },
+      { name: 'title_en', label: 'Título (inglés)', kind: 'text', help: EN_HELP },
+      { name: 'description_en', label: 'Descripción (inglés)', kind: 'textarea', help: EN_HELP },
+      { name: 'details_en', label: 'Detalles (inglés)', kind: 'list', help: EN_HELP },
+      { name: 'link_en', label: 'Enlace (inglés)', kind: 'text', help: 'Ruta interna, por ejemplo /en/monthly-bookkeeping' },
       sort,
       active,
     ],
@@ -85,9 +94,10 @@ export const tables: Record<string, TableDef> = {
       { name: 'price_text_en', label: 'Precio (inglés)', kind: 'text', help: 'Solo se usa en páginas en inglés' },
       { name: 'description_en', label: 'Descripción (inglés)', kind: 'textarea', help: 'Solo se usa en páginas en inglés' },
       { name: 'features', label: 'Qué incluye', kind: 'list' },
+      { name: 'features_en', label: 'Qué incluye (inglés)', kind: 'list', help: EN_HELP },
       { name: 'group', label: 'Grupo', kind: 'select', options: ['empresa', 'llc', 'personal', 'certificacion', 'addon'] },
       { name: 'cta', label: 'Botón', kind: 'select', options: ['planes', 'whatsapp'] },
-      { name: 'page_slugs', label: 'Páginas donde aparece', kind: 'tags', help: 'Páginas donde aparece, por ejemplo: inicio, planes, contabilidad-mensual' },
+      { name: 'page_slugs', label: 'Páginas donde aparece', kind: 'tags', help: 'Por ejemplo: inicio, planes, contabilidad-mensual. La versión en inglés de cada página muestra los mismos planes' },
       sort,
       active,
     ],
@@ -103,6 +113,13 @@ export const tables: Record<string, TableDef> = {
       { name: 'problem', label: 'Problema', kind: 'textarea' },
       { name: 'benefit', label: 'Beneficio', kind: 'textarea' },
       { name: 'satisfaction', label: 'Satisfacción', kind: 'textarea' },
+      { name: 'name_en', label: 'Nombre (inglés)', kind: 'text', help: 'Solo si cambia, por ejemplo: Anónimo / Anonymous' },
+      { name: 'position_en', label: 'Cargo (inglés)', kind: 'text', help: EN_HELP },
+      { name: 'company_en', label: 'Empresa (inglés)', kind: 'text', help: 'Solo si cambia' },
+      { name: 'quote_en', label: 'Testimonio (inglés)', kind: 'textarea', help: EN_HELP },
+      { name: 'problem_en', label: 'Problema (inglés)', kind: 'textarea', help: EN_HELP },
+      { name: 'benefit_en', label: 'Beneficio (inglés)', kind: 'textarea', help: EN_HELP },
+      { name: 'satisfaction_en', label: 'Satisfacción (inglés)', kind: 'textarea', help: EN_HELP },
       { name: 'photo_url', label: 'Foto', kind: 'image' },
       { name: 'logo_url', label: 'Logo', kind: 'image' },
       { name: 'authorized', label: 'Autorizado', kind: 'bool', help: 'Marcar solo con permiso escrito del cliente' },
@@ -114,7 +131,7 @@ export const tables: Record<string, TableDef> = {
     label: 'Preguntas frecuentes',
     titleField: 'question',
     fields: [
-      { name: 'page_slug', label: 'Página', kind: 'text', help: 'Página donde aparece, por ejemplo: inicio' },
+      { name: 'page_slug', label: 'Página', kind: 'text', help: 'Página donde aparece, por ejemplo: inicio. En inglés: home' },
       { name: 'question', label: 'Pregunta', kind: 'text' },
       { name: 'answer', label: 'Respuesta', kind: 'textarea' },
       sort,

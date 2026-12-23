@@ -88,8 +88,8 @@ export function readingMinutes(html: string): number {
   return Math.max(1, Math.ceil(wordCount(html) / 200))
 }
 
-/** "10 de febrero de 2024" a partir de YYYY-MM-DD. */
-export function formatDate(d: string): string {
+/** "10 de febrero de 2024" (o "February 10, 2024") a partir de YYYY-MM-DD. */
+export function formatDate(d: string, lang: 'es' | 'en' = 'es'): string {
   const t = new Date(String(d).slice(0, 10) + 'T12:00:00Z')
-  return Number.isNaN(t.getTime()) ? '' : t.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  return Number.isNaN(t.getTime()) ? '' : t.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 }

@@ -1,4 +1,4 @@
-import Seo, { DEFAULT_DESCRIPTION, DEFAULT_TITLE } from './Seo'
+import Seo, { DEFAULT_TITLE } from './Seo'
 import { useStrings } from '../lib/strings'
 
 const linkClass =
@@ -8,7 +8,7 @@ export function PageLoading() {
   const { t } = useStrings()
   return (
     <main aria-busy="true" className="mx-auto max-w-4xl animate-pulse space-y-6 px-4 py-20 sm:px-6">
-      <Seo title={DEFAULT_TITLE} description={DEFAULT_DESCRIPTION} />
+      <Seo title={DEFAULT_TITLE} description={t.descripcionSitio} />
       <h1 className="sr-only">{t.cargando}</h1>
       <div className="h-10 w-3/4 rounded-xl bg-sand" />
       <div className="h-5 w-full rounded-xl bg-sand" />
@@ -22,7 +22,7 @@ export function PageError() {
   const { t } = useStrings()
   return (
     <main>
-      <Seo title={DEFAULT_TITLE} description={DEFAULT_DESCRIPTION} />
+      <Seo title={DEFAULT_TITLE} description={t.descripcionSitio} />
       <section className="bg-ivory px-4 py-20 text-center sm:px-6 lg:py-28">
         <div className="mx-auto max-w-2xl space-y-6">
           <span aria-hidden="true" className="mx-auto block h-px w-16 bg-taupe" />

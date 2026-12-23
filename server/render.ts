@@ -4,7 +4,7 @@
 import {
   blogIndexBody, metaForPath, postBody, renderBody, renderHead, routeForPath, stripIdentity,
 } from '../src/lib/seo-head.ts'
-import type { FaqRow, PageRow, PostMeta, PostSummary, SettingsRow } from '../src/lib/seo-head.ts'
+import type { FaqRow, Lang, PageRow, PostMeta, PostSummary, SettingsRow } from '../src/lib/seo-head.ts'
 
 export const config = { runtime: 'edge' }
 
@@ -22,19 +22,20 @@ type SlugData = { page: PageRow | null; faqs: FaqRow[]; settings: SettingsRow | 
 const dataCache = new Map<string, { data: SlugData; at: number }>()
 const blogCache = new Map<string, { data: PostMeta | PostSummary[] | null; at: number }>()
 
-const POST_COLS = 'id,published,focus_keyword,slug,title,seo_title,excerpt,published_at,updated_at,cover_url,cover_alt,tags,content_html'
+const POST_COLS = 'id,lang,alt_slug,published,focus_keyword,slug,title,seo_title,excerpt,published_at,updated_at,cover_url,cover_alt,tags,content_html'
 
-/** Artículo (slug) o lista del blog (''); null = no existe. Lanza si Supabase falla. */
-async function blogData(base: string, key: string, slug: string): Promise<PostMeta | PostSummary[] | null> {
-  const cached = blogCache.get(slug)
+/** Artículo (slug) o lista del blog en un idioma (''); null = no existe. Lanza si Supabase falla. */
+async function blogData(base: string, key: string, slug: string, lang: Lang): Promise<PostMeta | PostSummary[] | null> {
+  const cacheKey = `${lang}:${slug}`
+  const cached = blogCache.get(cacheKey)
   if (cached && Date.now() - cached.at < DATA_TTL_MS) return cached.data
   const data = slug
     ? ((await rest<PostMeta[]>(base, key, `posts?slug=eq.${encodeURIComponent(slug)}&published=eq.true&select=${POST_COLS}&limit=1`))[0] ?? null)
-    : await rest<PostSummary[]>(base, key, 'posts?published=eq.true&select=id,slug,title,excerpt,published_at,cover_url,cover_alt&order=published_at.desc&limit=100')
+    : await rest<PostSummary[]>(base, key, `posts?published=eq.true&lang=eq.${lang}&select=id,slug,title,excerpt,published_at,cover_url,cover_alt&order=published_at.desc&limit=100`)
   // No se cachean los que no existen (un borrador recién publicado aparece enseguida) y el mapa tiene tope.
   if (data !== null) {
     if (blogCache.size > 200) blogCache.clear()
-    blogCache.set(slug, { data, at: Date.now() })
+    blogCache.set(cacheKey, { data, at: Date.now() })
   }
   return data
 }
@@ -161,14 +162,23 @@ export default async function handler(req: Request): Promise<Response> {
     const key = process.env.VITE_SUPABASE_ANON_KEY
     if (!base || !key) return unmodified()
     try {
-      const data = await blogData(base, key, route.type === 'post' ? route.slug : '')
+      const data = await blogData(base, key, route.type === 'post' ? route.slug : '', route.lang)
       if (route.type === 'post') {
         post = data as PostMeta | null
         if (post) body = postBody(post)
-      } else body = blogIndexBody((data as PostSummary[] | null) ?? [])
+      } else body = blogIndexBody((data as PostSummary[] | null) ?? [], route.lang)
     } catch {
       if (route.type === 'post') return unmodified() // sin la fila no se sabe si existe
       degraded = true // la lista es un extra: la cabecera de /blog no depende de ella
+    }
+    if (post?.alt_slug) {
+      // Solo hay hreflang si la traducción está publicada.
+      try {
+        const other = (await blogData(base, key, post.alt_slug, route.lang === 'en' ? 'es' : 'en')) as PostMeta | null
+        if (other) alt = { slug: other.slug, lang: other.lang ?? 'es', noindex: null }
+      } catch {
+        degraded = true
+      }
     }
   }
 

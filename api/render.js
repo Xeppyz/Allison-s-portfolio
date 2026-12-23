@@ -94,9 +94,9 @@ function cleanHtml(html) {
   }
   return out;
 }
-function formatDate(d) {
+function formatDate(d, lang = "es") {
   const t = /* @__PURE__ */ new Date(String(d).slice(0, 10) + "T12:00:00Z");
-  return Number.isNaN(t.getTime()) ? "" : t.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return Number.isNaN(t.getTime()) ? "" : t.toLocaleDateString(lang === "en" ? "en-US" : "es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 // src/lib/seo-head.ts
@@ -120,8 +120,14 @@ function absoluteImage(url) {
 }
 function pagePath(slug, lang) {
   if (slug === "inicio") return "/";
+  if (slug === "home" && lang === "en") return "/en";
   return lang === "en" ? `/en/${slug}` : `/${slug}`;
 }
+var FIXED_PATHS = {
+  contact: { es: "/contacto", en: "/en/contact" },
+  blog: { es: "/blog", en: "/en/blog" }
+};
+var postPath = (slug, lang) => `${FIXED_PATHS.blog[lang === "en" ? "en" : "es"]}/${slug}`;
 function absoluteUrl(path) {
   return path === "/" ? `${ORIGIN}/` : ORIGIN + path;
 }
@@ -136,18 +142,13 @@ function routeForPath(pathname) {
   if (path === "/") return { type: "page", slug: "inicio", lang: "es" };
   const parts = path.split("/").filter(Boolean);
   if (parts[0] === "admin") return { type: "admin" };
-  if (parts[0] === "en") {
-    if (parts.length === 2) return { type: "page", slug: parts[1], lang: "en" };
-    return null;
-  }
-  if (parts[0] === "contacto" && parts.length === 1) return { type: "contact" };
-  if (parts[0] === "blog") {
-    if (parts.length === 1) return { type: "blog" };
-    if (parts.length === 2) return { type: "post", slug: parts[1] };
-    return null;
-  }
-  if (parts.length === 1) return { type: "page", slug: parts[0], lang: "es" };
-  return null;
+  const lang = parts[0] === "en" ? "en" : "es";
+  if (path === FIXED_PATHS.contact[lang]) return { type: "contact", lang };
+  if (path === FIXED_PATHS.blog[lang]) return { type: "blog", lang };
+  if (lang === "en") parts.shift();
+  if (parts.length === 0) return { type: "page", slug: "home", lang };
+  if (parts[0] === "blog") return parts.length === 2 ? { type: "post", slug: parts[1], lang } : null;
+  return parts.length === 1 ? { type: "page", slug: parts[0], lang } : null;
 }
 function escapeHtml(value) {
   return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -242,14 +243,16 @@ function renderBody(html, inner) {
   return html.replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${inner}</div>`);
 }
 function postBody(post) {
+  const lang = post.lang === "en" ? "en" : "es";
   const cover = post.cover_url ? `<img src="${escapeHtml(post.cover_url)}" alt="${escapeHtml(post.cover_alt || post.title)}" width="1200" height="675">` : "";
-  return `<main class="mx-auto max-w-3xl px-4 py-16"><article><nav aria-label="Migas de pan"><a href="/">Inicio</a> / <a href="/blog">Blog</a></nav><h1>${escapeHtml(post.title)}</h1><p><time datetime="${escapeHtml(post.published_at)}">${formatDate(post.published_at)}</time> \xB7 Allison Silva, CPA</p>` + cover + `<div class="article-content">${cleanHtml(post.content_html ?? "")}</div></article></main>` + seed(`post:${post.slug}`, { ...post, content_html: cleanHtml(post.content_html ?? "") });
+  return `<main class="mx-auto max-w-3xl px-4 py-16"><article>` + (lang === "en" ? `<nav aria-label="Breadcrumbs"><a href="/en">Home</a> / <a href="/en/blog">Blog</a></nav>` : `<nav aria-label="Migas de pan"><a href="/">Inicio</a> / <a href="/blog">Blog</a></nav>`) + `<h1>${escapeHtml(post.title)}</h1><p><time datetime="${escapeHtml(post.published_at)}">${formatDate(post.published_at, lang)}</time> \xB7 Allison Silva, CPA</p>` + cover + `<div class="article-content">${cleanHtml(post.content_html ?? "")}</div></article></main>` + seed(`post:${post.slug}`, { ...post, content_html: cleanHtml(post.content_html ?? "") });
 }
-function blogIndexBody(posts) {
+function blogIndexBody(posts, lang = "es") {
   const items = posts.map(
-    (p) => `<li><a href="/blog/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a>` + (p.excerpt ? `<p>${escapeHtml(p.excerpt)}</p>` : "") + `</li>`
+    (p) => `<li><a href="${escapeHtml(postPath(p.slug, lang))}">${escapeHtml(p.title)}</a>` + (p.excerpt ? `<p>${escapeHtml(p.excerpt)}</p>` : "") + `</li>`
   ).join("");
-  return `<main class="mx-auto max-w-3xl px-4 py-16"><h1>Blog: contabilidad, impuestos y QuickBooks</h1><ul>${items}</ul></main>` + seed("posts", posts);
+  const h1 = lang === "en" ? "Blog: accounting, taxes and QuickBooks" : "Blog: contabilidad, impuestos y QuickBooks";
+  return `<main class="mx-auto max-w-3xl px-4 py-16"><h1>${h1}</h1><ul>${items}</ul></main>` + seed(`posts:${lang}`, posts);
 }
 function stripIdentity(html) {
   return removeMeta(html, "property", "og:url").replace(/<link\b[^>]*?\brel\s*=\s*["']canonical["'][^>]*>\s*/gi, "").replace(JSON_LD_SSR, "");
@@ -285,6 +288,14 @@ function faqBlock(faqs, slug) {
     }))
   };
 }
+var CONTACT_META = {
+  es: { title: "Contacto", description: "Escr\xEDbenos por WhatsApp, correo o formulario. Diagn\xF3stico financiero gratis de 30 minutos." },
+  en: { title: "Contact", description: "Reach us by WhatsApp, email or contact form. Free 30-minute financial assessment." }
+};
+var BLOG_META = {
+  es: { title: "Blog", description: "Art\xEDculos sobre contabilidad, impuestos y QuickBooks para empresas en Nicaragua y EE. UU." },
+  en: { title: "Blog", description: "Articles on accounting, taxes and QuickBooks for businesses in Nicaragua and the U.S." }
+};
 function metaForPath(pathname, data = {}) {
   const route = routeForPath(pathname);
   if (!route) return null;
@@ -299,30 +310,26 @@ function metaForPath(pathname, data = {}) {
       noindex: true
     };
   }
-  if (route.type === "contact") {
+  if (route.type === "contact" || route.type === "blog") {
+    const paths = FIXED_PATHS[route.type];
+    const { title: title2, description: description2 } = (route.type === "contact" ? CONTACT_META : BLOG_META)[route.lang];
     return {
-      title: `Contacto | ${ORG_NAME}`,
-      description: "Escr\xEDbenos por WhatsApp, correo o formulario. Diagn\xF3stico financiero gratis de 30 minutos.",
-      canonical: absoluteUrl("/contacto"),
-      lang: "es",
-      image: DEFAULT_IMAGE
-    };
-  }
-  if (route.type === "blog") {
-    return {
-      title: `Blog | ${ORG_NAME}`,
-      description: "Art\xEDculos sobre contabilidad, impuestos y QuickBooks para empresas en Nicaragua y EE. UU.",
-      canonical: absoluteUrl("/blog"),
-      lang: "es",
-      image: DEFAULT_IMAGE
+      title: `${title2} | ${ORG_NAME}`,
+      description: description2,
+      canonical: absoluteUrl(paths[route.lang]),
+      lang: route.lang,
+      image: DEFAULT_IMAGE,
+      alternates: { es: absoluteUrl(paths.es), en: absoluteUrl(paths.en) }
     };
   }
   if (route.type === "post") {
     const post = data.post;
     if (!post || post.slug !== route.slug) return null;
-    const canonical2 = absoluteUrl(`/blog/${post.slug}`);
+    const lang = post.lang === "en" ? "en" : "es";
+    if (lang !== route.lang) return null;
+    const canonical2 = absoluteUrl(postPath(post.slug, lang));
     const image2 = absoluteImage(post.cover_url);
-    const description2 = post.excerpt || DEFAULT_DESCRIPTION;
+    const description2 = post.excerpt || (lang === "en" ? DEFAULT_DESCRIPTION_EN : DEFAULT_DESCRIPTION);
     const posting = {
       "@context": "https://schema.org",
       "@type": "BlogPosting",
@@ -331,18 +338,21 @@ function metaForPath(pathname, data = {}) {
       datePublished: post.published_at,
       dateModified: post.updated_at || post.published_at,
       image: image2,
-      inLanguage: "es",
+      inLanguage: lang,
       mainEntityOfPage: canonical2,
       author: { "@type": "Person", name: "Allison Silva", jobTitle: "CPA", url: `${ORIGIN}/` },
       publisher: { "@id": ORG_ID }
     };
     if (post.tags?.length) posting.keywords = post.tags.join(", ");
+    const alt2 = data.alt;
+    const linked = !!alt2 && alt2.slug === post.alt_slug && (alt2.lang === "en" ? "en" : "es") === other(lang);
     return {
       title: (post.seo_title || post.title) + POST_TITLE_SUFFIX,
       description: description2,
       canonical: canonical2,
-      lang: "es",
+      lang,
       image: image2,
+      alternates: linked ? { [lang]: canonical2, [other(lang)]: absoluteUrl(postPath(alt2.slug, other(lang))) } : void 0,
       type: "article",
       jsonLd: [
         posting,
@@ -350,8 +360,8 @@ function metaForPath(pathname, data = {}) {
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
           itemListElement: [
-            { "@type": "ListItem", position: 1, name: "Inicio", item: `${ORIGIN}/` },
-            { "@type": "ListItem", position: 2, name: "Blog", item: absoluteUrl("/blog") },
+            { "@type": "ListItem", position: 1, name: lang === "en" ? "Home" : "Inicio", item: absoluteUrl(lang === "en" ? "/en" : "/") },
+            { "@type": "ListItem", position: 2, name: "Blog", item: absoluteUrl(FIXED_PATHS.blog[lang]) },
             { "@type": "ListItem", position: 3, name: post.title, item: canonical2 }
           ]
         }
@@ -362,7 +372,7 @@ function metaForPath(pathname, data = {}) {
   if (!page || page.active === false || page.slug !== route.slug) return null;
   const pageLang = page.lang === "en" ? "en" : "es";
   if (pageLang !== route.lang) return null;
-  const expectedKind = path === "/" ? "home" : path === "/privacidad" || path === "/terminos" ? "legal" : "service";
+  const expectedKind = path === "/" || path === "/en" ? "home" : path === "/privacidad" || path === "/terminos" ? "legal" : "service";
   if (page.kind !== expectedKind) return null;
   if (expectedKind === "legal" && pageLang !== "es") return null;
   const canonicalPath = pagePath(page.slug, pageLang);
@@ -387,7 +397,7 @@ function metaForPath(pathname, data = {}) {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: pageLang === "en" ? "Home" : "Inicio", item: `${ORIGIN}/` },
+        { "@type": "ListItem", position: 1, name: pageLang === "en" ? "Home" : "Inicio", item: absoluteUrl(pageLang === "en" ? "/en" : "/") },
         { "@type": "ListItem", position: 2, name, item: canonical }
       ]
     });
@@ -416,14 +426,15 @@ var DATA_TTL_MS = 6e4;
 var shellCache = null;
 var dataCache = /* @__PURE__ */ new Map();
 var blogCache = /* @__PURE__ */ new Map();
-var POST_COLS = "id,published,focus_keyword,slug,title,seo_title,excerpt,published_at,updated_at,cover_url,cover_alt,tags,content_html";
-async function blogData(base, key, slug) {
-  const cached = blogCache.get(slug);
+var POST_COLS = "id,lang,alt_slug,published,focus_keyword,slug,title,seo_title,excerpt,published_at,updated_at,cover_url,cover_alt,tags,content_html";
+async function blogData(base, key, slug, lang) {
+  const cacheKey = `${lang}:${slug}`;
+  const cached = blogCache.get(cacheKey);
   if (cached && Date.now() - cached.at < DATA_TTL_MS) return cached.data;
-  const data = slug ? (await rest(base, key, `posts?slug=eq.${encodeURIComponent(slug)}&published=eq.true&select=${POST_COLS}&limit=1`))[0] ?? null : await rest(base, key, "posts?published=eq.true&select=id,slug,title,excerpt,published_at,cover_url,cover_alt&order=published_at.desc&limit=100");
+  const data = slug ? (await rest(base, key, `posts?slug=eq.${encodeURIComponent(slug)}&published=eq.true&select=${POST_COLS}&limit=1`))[0] ?? null : await rest(base, key, `posts?published=eq.true&lang=eq.${lang}&select=id,slug,title,excerpt,published_at,cover_url,cover_alt&order=published_at.desc&limit=100`);
   if (data !== null) {
     if (blogCache.size > 200) blogCache.clear();
-    blogCache.set(slug, { data, at: Date.now() });
+    blogCache.set(cacheKey, { data, at: Date.now() });
   }
   return data;
 }
@@ -531,14 +542,22 @@ async function handler(req) {
     const key = process.env.VITE_SUPABASE_ANON_KEY;
     if (!base || !key) return unmodified();
     try {
-      const data = await blogData(base, key, route.type === "post" ? route.slug : "");
+      const data = await blogData(base, key, route.type === "post" ? route.slug : "", route.lang);
       if (route.type === "post") {
         post = data;
         if (post) body = postBody(post);
-      } else body = blogIndexBody(data ?? []);
+      } else body = blogIndexBody(data ?? [], route.lang);
     } catch {
       if (route.type === "post") return unmodified();
       degraded = true;
+    }
+    if (post?.alt_slug) {
+      try {
+        const other2 = await blogData(base, key, post.alt_slug, route.lang === "en" ? "es" : "en");
+        if (other2) alt = { slug: other2.slug, lang: other2.lang ?? "es", noindex: null };
+      } catch {
+        degraded = true;
+      }
     }
   }
   const meta = metaForPath(path, { page, faqs, settings, post, alt });

@@ -1,5 +1,5 @@
 // Función edge: sitemap.xml dinámico a partir de las tablas `pages` y `posts`.
-import { absoluteUrl, escapeHtml, pagePath } from '../src/lib/seo-head.ts'
+import { FIXED_PATHS, absoluteUrl, escapeHtml, pagePath, postPath } from '../src/lib/seo-head.ts'
 
 export const config = { runtime: 'edge' }
 
@@ -7,7 +7,14 @@ declare const process: { env: Record<string, string | undefined> }
 
 type Row = { slug: string; lang: string | null; noindex: boolean | null; alt_slug: string | null }
 type Entry = { loc: string; lastmod?: string; alternates?: { hreflang: string; href: string }[] }
-type PostRow = { slug: string; updated_at: string | null }
+type PostRow = { slug: string; lang: string | null; alt_slug: string | null; updated_at: string | null }
+
+/** Alternos hreflang de un par de rutas (es, en). */
+const pair = (es: string, en: string) => [
+  { hreflang: 'es', href: absoluteUrl(es) },
+  { hreflang: 'en', href: absoluteUrl(en) },
+  { hreflang: 'x-default', href: absoluteUrl(es) },
+]
 
 function xml(entries: Entry[], maxAge: number): Response {
   const body = entries
@@ -51,13 +58,26 @@ export default async function handler(): Promise<Response> {
 
   const [pagesRes, postsRes] = await Promise.allSettled([
     get<Row[]>('pages?active=eq.true&select=slug,lang,noindex,alt_slug'),
-    get<PostRow[]>('posts?published=eq.true&select=slug,updated_at&order=published_at.desc'),
+    get<PostRow[]>('posts?published=eq.true&select=slug,lang,alt_slug,updated_at&order=published_at.desc'),
   ])
   const posts: Entry[] =
     postsRes.status === 'fulfilled'
-      ? postsRes.value.map((p) => ({ loc: absoluteUrl(`/blog/${p.slug}`), lastmod: p.updated_at ?? undefined }))
+      ? postsRes.value.map((p, _i, all) => {
+          const alt = all.find((o) => o.slug === p.alt_slug && (o.lang === 'en') !== (p.lang === 'en'))
+          const [es, en] = p.lang === 'en' ? [alt, p] : [p, alt]
+          return {
+            loc: absoluteUrl(postPath(p.slug, p.lang)),
+            lastmod: p.updated_at ?? undefined,
+            alternates: es && en ? pair(postPath(es.slug, 'es'), postPath(en.slug, 'en')) : undefined,
+          }
+        })
       : []
-  const tail = [...fixed, ...posts]
+  // Las rutas fijas en inglés solo cuentan si el inicio en inglés está publicado.
+  const english = pagesRes.status === 'fulfilled' && pagesRes.value.some((r) => r.slug === 'home' && r.lang === 'en')
+  const fixedAll: Entry[] = english
+    ? Object.values(FIXED_PATHS).flatMap(({ es, en }) => [es, en].map((p) => ({ loc: absoluteUrl(p), alternates: pair(es, en) })))
+    : fixed
+  const tail = [...fixedAll, ...posts]
   // Si algo falló: lo que se pudo leer, sin caché para recuperarse pronto.
   if (pagesRes.status === 'rejected') return xml([home, ...tail], 0)
   const rows = pagesRes.value
@@ -66,22 +86,15 @@ export default async function handler(): Promise<Response> {
   const indexable = rows.filter((r) => !r.noindex)
   const bySlug = new Map(indexable.map((r) => [r.slug, r]))
   const lang = (r: Row) => (r.lang === 'en' ? 'en' : 'es')
-  const urlOf = (r: Row) => absoluteUrl(pagePath(r.slug, lang(r)))
+  const pathOf = (r: Row) => pagePath(r.slug, lang(r))
 
   const entryFor = (r: Row): Entry => {
     const alt = r.alt_slug ? bySlug.get(r.alt_slug) : undefined
     // Solo se declara el alterno si existe, es indexable y está en el otro idioma.
-    if (!alt || lang(alt) === lang(r)) return { loc: urlOf(r) }
+    if (!alt || lang(alt) === lang(r)) return { loc: absoluteUrl(pathOf(r)) }
     const es = lang(r) === 'es' ? r : alt
     const en = lang(r) === 'en' ? r : alt
-    return {
-      loc: urlOf(r),
-      alternates: [
-        { hreflang: 'es', href: urlOf(es) },
-        { hreflang: 'en', href: urlOf(en) },
-        { hreflang: 'x-default', href: urlOf(es) },
-      ],
-    }
+    return { loc: absoluteUrl(pathOf(r)), alternates: pair(pathOf(es), pathOf(en)) }
   }
 
   const homeRow = bySlug.get('inicio')

@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/
 import WhatsAppButton from './WhatsAppButton'
 import { usePlans, useSettings, type Plan } from '../lib/content'
 import { track } from '../lib/track'
-import { useStrings, type Strings } from '../lib/strings'
+import { localized, useStrings, type Strings } from '../lib/strings'
 
 const GROUPS: { key: NonNullable<Plan['group']>; title: keyof Strings }[] = [
   { key: 'empresa', title: 'grupoEmpresa' },
@@ -21,17 +21,16 @@ const linkClass =
 type WaState = 'loading' | 'yes' | 'no'
 
 function PlanCard({ plan, wa, onPlanesPage }: { plan: Plan; wa: WaState; onPlanesPage: boolean }) {
-  const { t, lang } = useStrings()
-  const en = lang === 'en'
-  const name = (en && plan.name_en) || plan.name
-  const priceText = (en && plan.price_text_en) || plan.price_text
-  const description = (en && plan.description_en) || plan.description
+  const { t, lang, to } = useStrings()
+  const name = localized(plan, 'name', lang)
+  const priceText = localized(plan, 'price_text', lang)
+  const description = localized(plan, 'description', lang)
   // Sin acción mientras carga la configuración, para que no cambie después.
   const whatsappOrContact = (label: string, fallback: string) =>
     wa === 'yes' ? (
       <WhatsAppButton label={label} />
     ) : wa === 'no' ? (
-      <Link to="/contacto" className={linkClass}>{fallback}</Link>
+      <Link to={to.contacto} className={linkClass}>{fallback}</Link>
     ) : null
   let action: ReactNode = null
   if (plan.cta === 'whatsapp') {
@@ -40,10 +39,10 @@ function PlanCard({ plan, wa, onPlanesPage }: { plan: Plan; wa: WaState; onPlane
     action = onPlanesPage ? (
       whatsappOrContact(t.consultarWa, t.consultar)
     ) : (
-      <Link to="/planes" onClick={() => track('ver_planes_click')} className={linkClass}>{t.verPlanes}</Link>
+      <Link to={to.planes} onClick={() => track('ver_planes_click')} className={linkClass}>{t.verPlanes}</Link>
     )
   }
-  const features = (plan.features ?? []).filter((f): f is string => typeof f === 'string')
+  const features = (localized(plan, 'features', lang) ?? []).filter((f): f is string => typeof f === 'string')
 
   return (
     <Card className="flex flex-col rounded-2xl border-navy/10 bg-ivory shadow-none transition hover:border-taupe/60">
